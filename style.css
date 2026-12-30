@@ -7,18 +7,31 @@
 .model { display: inline-flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; padding: 0.4rem 0.9rem; border-radius: 1rem; background: #d3e5e0; color: #12302b; font-size: 0.88rem; }
 .model b { font-weight: 650; }
 
-/* Registratore: la scheda principale, con il pulsante rosso da tenere premuto */
+/* Modalità normale: il registratore di Streamlit, con il pulsante rosso */
+[data-testid="stAudioInput"] { margin-top: 0.8rem; }
+[data-testid="stAudioInput"] > div:last-of-type { min-height: 6.5rem; padding: 0 1.4rem; border-radius: 1.4rem; box-shadow: 0 14px 34px -18px rgb(18 48 43 / 35%); }
+div:has(> [data-testid="stAudioInputActionButton"]) { flex: none; width: auto; justify-content: flex-start; gap: 0.6rem; padding: 0; margin-right: 1rem; }
+[data-testid="stAudioInputActionButton"] { flex: none; width: 2.2rem; height: 2.2rem; padding: 0; transition: background-color 0.15s; }
+[data-testid="stAudioInputActionButton"]:first-of-type { width: 3.4rem; height: 3.4rem; border-radius: 50%; background: #d33a2c; }
+[data-testid="stAudioInputActionButton"]:first-of-type svg { width: 1.6rem; height: 1.6rem; color: #fff; fill: #fff; }
+[data-testid="stAudioInputActionButton"]:first-of-type:hover { background: #b32d21; }
+[data-testid="stAudioInputActionButton"]:focus-visible { outline: 3px solid #0f766e; outline-offset: 3px; }
+
+/* Tasto premuto: il registratore di recorder.js */
 .recorder { display: flex; align-items: center; gap: 1.2rem; margin: 0.8rem 0; min-height: 6.5rem; padding: 0 1.4rem; border-radius: 1.4rem; background: #fff; box-shadow: 0 14px 34px -18px rgb(18 48 43 / 35%); }
 .rec-button { flex: none; display: grid; place-items: center; width: 4.2rem; height: 4.2rem; padding: 0; border: 0; border-radius: 50%; background: #d33a2c; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: background-color 0.15s; }
 .rec-button svg { width: 2rem; height: 2rem; fill: #fff; pointer-events: none; }
 .rec-button:hover { background: #b32d21; }
 .rec-button:focus-visible { outline: 3px solid #0f766e; outline-offset: 3px; }
 .rec-button.recording { background: #b32d21; animation: rec-pulse 1.3s ease-out infinite; }
+.rec-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.rec-wave { width: 100%; height: 2.6rem; color: #0f766e; }
+.rec-wave[hidden] { display: none; }
 .rec-clock { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 650; }
 @keyframes rec-pulse { from { box-shadow: 0 0 0 0 rgb(211 58 44 / 55%); } to { box-shadow: 0 0 0 1.1rem rgb(211 58 44 / 0%); } }
 @media (prefers-reduced-motion: reduce) { .rec-button.recording { animation: none; box-shadow: 0 0 0 0.4rem rgb(211 58 44 / 35%); } }
 
 /* Trascrizione */
 .stTextArea textarea { font-size: 1.12rem; line-height: 1.65; padding: 1.1rem 1.3rem; }
-.stDownloadButton button { padding: 0.55rem 1.2rem; font-weight: 600; }
+.stButton button, .stDownloadButton button { padding: 0.55rem 1.2rem; font-weight: 600; }
 [data-testid="stCaptionContainer"] { color: #48645e; opacity: 1; }

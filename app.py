@@ -16,6 +16,62 @@ def load_engine() -> TinyASR:
     return TinyASR()
 
 
+def record_again() -> None:
+    # Una key nuova sostituisce il registratore con uno vuoto.
+    st.session_state.take = st.session_state.get("take", 0) + 1
+
+
+def show_result(mode: str) -> None:
+    """Trascrive, se serve, l'ultima registrazione della modalità e mostra il testo."""
+    result = st.session_state.get(mode)
+    if result is None:
+        return
+    # Streamlit riesegue lo script a ogni interazione: trascrivi solo le registrazioni nuove.
+    if "text" not in result:
+        try:
+            with st.spinner("Trascrivo…"):
+                samples = read_wav(result["wav"])
+                start = time.perf_counter()
+                text = join_words(load_engine().transcribe(samples))
+        except Exception as e:
+            load_engine.clear()  # dopo un errore l'istanza wasm può essere inutilizzabile
+            del st.session_state[mode]
+            st.error(f"Trascrizione non riuscita: {e}")
+            return
+        result |= {
+            "text": text,
+            "audio_s": len(samples) / SAMPLE_RATE,
+            "took_s": time.perf_counter() - start,
+        }
+
+    if mode == "hold":
+        st.audio(result["wav"])  # st.audio_input ha già il suo lettore
+    if result["text"]:
+        text = st.text_area(
+            "Trascrizione (modificabile)", result["text"], height=250, key=result["id"]
+        )
+    else:
+        st.warning("Non ho sentito parlato nella registrazione. Controlla il microfono e riprova.")
+    with st.container(horizontal=True):
+        if mode == "normal":
+            st.button("Registra di nuovo", icon=":material/refresh:", on_click=record_again)
+        if result["text"]:
+            st.download_button(
+                "Scarica .txt",
+                text,
+                file_name="trascrizione.txt",
+                mime="text/plain",
+                icon=":material/download:",
+                type="primary",
+                key=f"download_{mode}",
+            )
+    if result["text"]:
+        st.caption(
+            f"{result['audio_s']:.1f} s di audio trascritti in {result['took_s']:.1f} s "
+            f"con {MODEL_NAME}"
+        )
+
+
 # st.audio_input si avvia e si ferma con due clic: questo registra solo mentre è premuto.
 hold_to_talk = st.components.v2.component(
     "hold_to_talk",
@@ -26,7 +82,10 @@ hold_to_talk = st.components.v2.component(
       <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9Z"/>
     </svg>
   </button>
-  <span class="rec-status" role="status"></span>
+  <div class="rec-main">
+    <span class="rec-status" role="status"></span>
+    <canvas class="rec-wave" aria-hidden="true" hidden></canvas>
+  </div>
   <span class="rec-clock" aria-hidden="true"></span>
 </div>
 """,
@@ -44,54 +103,34 @@ st.html(f"""
 """)
 
 try:
-    engine = load_engine()
+    load_engine()
 except Exception as e:
     st.error(f"Impossibile caricare il modello: {e}")
     st.stop()
 
-wav = hold_to_talk(
-    key="recorder", data={"sampleRate": SAMPLE_RATE}, on_wav_change=lambda: None
-).wav
-if wav:
-    # Il valore arriva in una sola esecuzione dello script: salvalo prima di trascrivere.
-    st.session_state.result = {"id": time.time_ns(), "wav": base64.b64decode(wav)}
+normal_tab, hold_tab = st.tabs(["Modalità normale", "Tasto premuto"])
 
-if "result" not in st.session_state:
-    st.stop()
+# Prima entrambi i registratori, poi le trascrizioni: una trascrizione lenta o interrotta
+# in un tab non deve far perdere la registrazione dell'altro.
+with normal_tab:
+    audio = st.audio_input(
+        "Premi il microfono, parla, poi premi stop",
+        sample_rate=SAMPLE_RATE,
+        key=f"audio_{st.session_state.get('take', 0)}",
+    )
+if audio is None:
+    st.session_state.pop("normal", None)
+elif st.session_state.get("normal", {}).get("id") != audio.file_id:
+    st.session_state.normal = {"id": audio.file_id, "wav": audio.getvalue()}
 
-result = st.session_state.result
-# Streamlit riesegue lo script a ogni interazione: trascrivi solo le registrazioni nuove.
-if "text" not in result:
-    try:
-        with st.spinner("Trascrivo…"):
-            samples = read_wav(result["wav"])
-            start = time.perf_counter()
-            text = join_words(engine.transcribe(samples))
-    except Exception as e:
-        load_engine.clear()  # dopo un errore l'istanza wasm può essere inutilizzabile
-        del st.session_state.result
-        st.error(f"Trascrizione non riuscita: {e}")
-        st.stop()
-    result |= {
-        "text": text,
-        "audio_s": len(samples) / SAMPLE_RATE,
-        "took_s": time.perf_counter() - start,
-    }
+with hold_tab:
+    wav = hold_to_talk(
+        key="recorder", data={"sampleRate": SAMPLE_RATE}, on_wav_change=lambda: None
+    ).wav
+if wav:  # arriva in una sola esecuzione dello script, quindi va salvato
+    st.session_state.hold = {"id": time.time_ns(), "wav": base64.b64decode(wav)}
 
-st.audio(result["wav"])
-if not result["text"]:
-    st.warning("Non ho sentito parlato nella registrazione. Controlla il microfono e riprova.")
-    st.stop()
-
-text = st.text_area("Trascrizione (modificabile)", result["text"], height=250, key=result["id"])
-st.download_button(
-    "Scarica .txt",
-    text,
-    file_name="trascrizione.txt",
-    mime="text/plain",
-    icon=":material/download:",
-    type="primary",
-)
-st.caption(
-    f"{result['audio_s']:.1f} s di audio trascritti in {result['took_s']:.1f} s con {MODEL_NAME}"
-)
+with normal_tab:
+    show_result("normal")
+with hold_tab:
+    show_result("hold")

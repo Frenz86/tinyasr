@@ -2,6 +2,7 @@
 const IDLE = "Tieni premuto il microfono e parla";
 const TOO_SHORT = "Troppo breve: tieni premuto mentre parli";
 const MIN_SECONDS = 0.3;
+const TICK_MS = 50; // una barra della forma d'onda a ogni tick
 
 export default function ({ data, parentElement, setTriggerValue }) {
   const button = parentElement.querySelector(".rec-button");
@@ -10,6 +11,7 @@ export default function ({ data, parentElement, setTriggerValue }) {
 
   const status = parentElement.querySelector(".rec-status");
   const clock = parentElement.querySelector(".rec-clock");
+  const wave = parentElement.querySelector(".rec-wave");
   let press = null; // la pressione in corso; null quando il pulsante è rilasciato
   let recorder = null;
   let ticking;
@@ -30,7 +32,11 @@ export default function ({ data, parentElement, setTriggerValue }) {
           : `Microfono non disponibile: ${e.message}`;
       return;
     }
-    const release = () => stream.getTracks().forEach((track) => track.stop());
+    let meter = null;
+    const release = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      meter?.close();
+    };
     if (press !== thisPress) {
       // Rilasciato prima che il microfono fosse pronto (es. durante la richiesta del permesso).
       release();
@@ -47,13 +53,24 @@ export default function ({ data, parentElement, setTriggerValue }) {
     };
     recorder.start();
 
+    meter = new AudioContext();
+    const analyser = meter.createAnalyser();
+    analyser.fftSize = 4096; // almeno 50 ms: nessun suono cade tra due barre
+    meter.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    const levels = [];
+    wave.hidden = false;
+
     const startedAt = performance.now();
     const tick = () => {
+      analyser.getFloatTimeDomainData(samples);
+      levels.push(samples.reduce((peak, s) => Math.max(peak, Math.abs(s)), 0));
+      drawWave(wave, levels);
       const s = Math.floor((performance.now() - startedAt) / 1000);
       clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     };
     tick();
-    ticking = setInterval(tick, 250);
+    ticking = setInterval(tick, TICK_MS);
     button.classList.add("recording");
     status.textContent = "Ti ascolto… lascia per fermare";
   }
@@ -79,7 +96,10 @@ export default function ({ data, parentElement, setTriggerValue }) {
       audio = null; // registrazione vuota
     }
     if (!audio || audio.duration < MIN_SECONDS) {
-      if (!press) status.textContent = TOO_SHORT;
+      if (!press) {
+        status.textContent = TOO_SHORT;
+        wave.hidden = true;
+      }
       return;
     }
     const reader = new FileReader();
@@ -109,6 +129,24 @@ export default function ({ data, parentElement, setTriggerValue }) {
   button.onblur = stop;
 
   status.textContent = IDLE;
+}
+
+// Barre da sinistra a destra; quando lo spazio è pieno scorrono mostrando le più recenti.
+function drawWave(canvas, levels) {
+  const scale = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  canvas.width = width * scale; // ridimensionare cancella anche il disegno precedente
+  canvas.height = height * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  ctx.fillStyle = getComputedStyle(canvas).color;
+  const step = 5;
+  levels.slice(-Math.floor(width / step)).forEach((level, i) => {
+    // La radice rende visibile anche la voce bassa.
+    const bar = Math.max(2, Math.min(1, Math.sqrt(level)) * height);
+    ctx.fillRect(i * step, (height - bar) / 2, 3, bar);
+  });
 }
 
 function toWav(samples, rate) {
