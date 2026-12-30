@@ -97,7 +97,7 @@ st.html(HERE / "style.css")
 st.html(f"""
 <div class="hero">
   <h1>Voce → testo</h1>
-  <p>Parla in italiano e ottieni il testo. L'audio viene trascritto su questo computer.</p>
+  <p>Parla in italiano e ottieni il testo. L'audio viene trascritto dall'app, senza servizi esterni.</p>
   <span class="model"><span>Modello</span> <b>{MODEL_NAME}</b></span>
 </div>
 """)
