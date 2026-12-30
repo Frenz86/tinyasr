@@ -8,7 +8,7 @@ from engine import LANGUAGES, MODEL_NAME, SAMPLE_RATE, TinyASR, join_words, read
 
 HERE = Path(__file__).parent
 
-st.set_page_config(page_title="Voce → testo", page_icon="🎙️")
+st.set_page_config(page_title="Speech to text", page_icon="🎙️")
 
 
 @st.cache_resource(show_spinner="Carico il modello (al primo avvio scarico circa 36 MB)…")
@@ -104,8 +104,9 @@ hold_to_talk = st.components.v2.component(
 st.html(HERE / "style.css")
 st.html(f"""
 <div class="hero">
-  <h1>Voce → testo</h1>
+  <h1>Speech to text</h1>
   <p>Scegli la lingua, parla e ottieni il testo. L'audio viene trascritto dall'app, senza servizi esterni.</p>
+  <p><a href="https://github.com/dkaraush/tinyasr">TinyASR</a> è una libreria leggera di riconoscimento vocale: trasforma il parlato in testo e aggiunge da sola punteggiatura, maiuscole e paragrafi. Il modello usato qui pesa circa 32 MB, riconosce quattro lingue e non ha bisogno di una scheda grafica.</p>
   <span class="model"><span>Modello</span> <b>{MODEL_NAME}</b></span>
 </div>
 """)

@@ -1,4 +1,4 @@
-# tinyasr: voce → testo
+# tinyasr: Speech to text
 
 [![Apri in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://tinyasr.streamlit.app/)
 
