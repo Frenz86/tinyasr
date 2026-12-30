@@ -59,7 +59,7 @@ def asset(name: str) -> bytes:
 
 
 def read_wav(data: bytes) -> array.array:
-    """WAV PCM 16 bit, mono, 16 kHz (il formato di st.audio_input) -> campioni float in [-1, 1]."""
+    """WAV PCM 16 bit, mono, 16 kHz (il formato di recorder.js) -> campioni float in [-1, 1]."""
     with wave.open(io.BytesIO(data)) as w:
         fmt = (w.getnchannels(), w.getsampwidth(), w.getframerate())
         if fmt != (1, 2, SAMPLE_RATE):
