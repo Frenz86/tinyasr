@@ -19,7 +19,8 @@ from pathlib import Path
 import wasmtime
 
 SAMPLE_RATE = 16_000
-LANG = "it"
+# Le lingue del modello ASR; ogni trascrizione ne usa una sola.
+LANGUAGES = {"it": "Italiano", "en": "English", "es": "Español", "pt": "Português"}
 BEAM = 4  # 4 = più accurato (default della libreria), 1 = più veloce
 CHUNK = 5 * SAMPLE_RATE
 
@@ -95,10 +96,10 @@ class TinyASR:
         self._models = self._create("tinyasr_load", asr, vad)
         self._create("tinyasr_set_para", self._models, gzip.decompress(asset(PARAGRAPHS)))
 
-    def transcribe(self, samples: array.array) -> list[dict]:
+    def transcribe(self, samples: array.array, lang: str) -> list[dict]:
         """Le parole riconosciute: {"text", "start", "end"}, con "join" se attaccate alla precedente."""
         with self._lock:
-            file = self._create("tinyasr_file_new", self._models, LANG, BEAM)
+            file = self._create("tinyasr_file_new", self._models, lang, BEAM)
             try:
                 words = []
                 for i in range(0, len(samples), CHUNK):

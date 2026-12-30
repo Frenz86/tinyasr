@@ -4,7 +4,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from engine import MODEL_NAME, SAMPLE_RATE, TinyASR, join_words, read_wav
+from engine import LANGUAGES, MODEL_NAME, SAMPLE_RATE, TinyASR, join_words, read_wav
 
 HERE = Path(__file__).parent
 
@@ -21,24 +21,26 @@ def record_again() -> None:
     st.session_state.take = st.session_state.get("take", 0) + 1
 
 
-def show_result(mode: str) -> None:
+def show_result(mode: str, lang: str) -> None:
     """Trascrive, se serve, l'ultima registrazione della modalità e mostra il testo."""
     result = st.session_state.get(mode)
     if result is None:
         return
-    # Streamlit riesegue lo script a ogni interazione: trascrivi solo le registrazioni nuove.
-    if "text" not in result:
+    # Streamlit riesegue lo script a ogni interazione: trascrivi solo le registrazioni nuove
+    # e, se cambia la lingua, di nuovo quella già fatta.
+    if result.get("lang") != lang:
         try:
             with st.spinner("Trascrivo…"):
                 samples = read_wav(result["wav"])
                 start = time.perf_counter()
-                text = join_words(load_engine().transcribe(samples))
+                text = join_words(load_engine().transcribe(samples, lang))
         except Exception as e:
             load_engine.clear()  # dopo un errore l'istanza wasm può essere inutilizzabile
             del st.session_state[mode]
             st.error(f"Trascrizione non riuscita: {e}")
             return
         result |= {
+            "lang": lang,
             "text": text,
             "audio_s": len(samples) / SAMPLE_RATE,
             "took_s": time.perf_counter() - start,
@@ -48,10 +50,16 @@ def show_result(mode: str) -> None:
         st.audio(result["wav"])  # st.audio_input ha già il suo lettore
     if result["text"]:
         text = st.text_area(
-            "Trascrizione (modificabile)", result["text"], height=250, key=result["id"]
+            "Trascrizione (modificabile)",
+            result["text"],
+            height=250,
+            key=f"{result['id']}_{lang}",
         )
     else:
-        st.warning("Non ho sentito parlato nella registrazione. Controlla il microfono e riprova.")
+        st.warning(
+            f"Non ho riconosciuto parole in questa lingua: {LANGUAGES[lang]}. "
+            "Controlla la lingua scelta e il microfono."
+        )
     with st.container(horizontal=True):
         if mode == "normal":
             st.button("Registra di nuovo", icon=":material/refresh:", on_click=record_again)
@@ -97,7 +105,7 @@ st.html(HERE / "style.css")
 st.html(f"""
 <div class="hero">
   <h1>Voce → testo</h1>
-  <p>Parla in italiano e ottieni il testo. L'audio viene trascritto dall'app, senza servizi esterni.</p>
+  <p>Scegli la lingua, parla e ottieni il testo. L'audio viene trascritto dall'app, senza servizi esterni.</p>
   <span class="model"><span>Modello</span> <b>{MODEL_NAME}</b></span>
 </div>
 """)
@@ -107,6 +115,8 @@ try:
 except Exception as e:
     st.error(f"Impossibile caricare il modello: {e}")
     st.stop()
+
+lang = st.selectbox("Lingua parlata", LANGUAGES, format_func=LANGUAGES.get, width=240)
 
 normal_tab, hold_tab = st.tabs(["Modalità normale", "Tasto premuto"])
 
@@ -131,6 +141,6 @@ if wav:  # arriva in una sola esecuzione dello script, quindi va salvato
     st.session_state.hold = {"id": time.time_ns(), "wav": base64.b64decode(wav)}
 
 with normal_tab:
-    show_result("normal")
+    show_result("normal", lang)
 with hold_tab:
-    show_result("hold")
+    show_result("hold", lang)
